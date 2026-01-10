@@ -11,17 +11,18 @@ import MovieGrid from "../MovieGrid/MovieGrid";
 import Loader from "../Loader/Loader";
 import ErrorMessage from "../ErrorMessage/ErrorMessage";
 import MovieModal from "../MovieModal/MovieModal";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import ReactPaginate from "react-paginate";
 
 function App() {
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
   const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
-  const { data, error, isLoading } = useQuery({
+  const { data, isLoading, isError, isSuccess, isFetching } = useQuery({
     queryKey: ["movies", searchQuery, page],
     queryFn: () => fetchMovies(searchQuery, page),
     enabled: !!searchQuery,
+    placeholderData: keepPreviousData,
   });
   useEffect(() => {
     if (data && data.results.length === 0 && searchQuery) {
@@ -44,6 +45,11 @@ function App() {
 
   return (
     <div>
+      <Toaster />
+      <SearchBar onSubmit={handleSearch} />
+      {isSuccess && data && data.results && data.results.length > 0 && (
+        <MovieGrid movies={data.results} onSelect={handleSelectMovie} />
+      )}
       {data && data.results && data.results.length > 1 && (
         <ReactPaginate
           pageCount={data?.total_pages ?? 0}
@@ -57,16 +63,11 @@ function App() {
           previousLabel="←"
         />
       )}
-      <Toaster />
-      <SearchBar onSubmit={handleSearch} />
-      {data && data.results && data.results.length > 0 && (
-        <MovieGrid movies={data.results} onSelect={handleSelectMovie} />
-      )}
       {selectedMovie && (
         <MovieModal movie={selectedMovie} onClose={handleCloseModal} />
       )}
-      {error && <ErrorMessage />}
-      {isLoading && <Loader />}
+      {isError && <ErrorMessage />}
+      {(isLoading || isFetching) && <Loader />}
     </div>
   );
 }
